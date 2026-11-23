@@ -230,7 +230,22 @@ export async function runAppModule(env) {
   const mod = new vm.SourceTextModule(source, {
     context,
     identifier: moduleUrl,
-    initializeImportMeta(meta) { meta.url = moduleUrl; }
+    initializeImportMeta(meta) { meta.url = moduleUrl; },
+    // app.js lazy-loads optional modules with import(); resolve those
+    // through the same host linkage as the static imports.
+    importModuleDynamically: async (specifier, referrer) => {
+      const resolved = new URL(specifier, referrer?.identifier ?? moduleUrl);
+      const namespace = await import(resolved.href);
+      const keys = Object.keys(namespace);
+      const synth = new vm.SyntheticModule(keys, function () {
+        for (const key of keys) this.setExport(key, namespace[key]);
+      }, { context, identifier: resolved.href });
+      // Modules returned from this callback are not linked or evaluated by the
+      // runner, so the namespace would expose the names with unset values.
+      await synth.link(() => { throw new Error(`synthetic module has no deps: ${specifier}`); });
+      await synth.evaluate();
+      return synth;
+    }
   });
   await mod.link((spec, ref) => syntheticFor(spec, ref.identifier ?? moduleUrl));
   await mod.evaluate();

@@ -263,6 +263,97 @@
       </div>
     </section>
 
+    <section class="zone zone-protocol" id="protocol-zone" aria-labelledby="protocol-title" hidden>
+      <h2 id="protocol-title">Protocol Stress and Space-Time Lab</h2>
+      <p class="zone-line">
+        Five scripted fault scenarios run against the real engine and the log auditor: clean
+        traffic, a stale ttl eviction, a partition and rejoin replay, a spoof storm, and a 720
+        typo checksum storm. The space-time diagram draws the selected run lane by lane, and
+        every export carries the same SHA-256 digest so a one byte change is detectable.
+      </p>
+      <div class="analytics-controls">
+        <div class="control-field">
+          <label for="protocol-scenario">Fault scenario</label>
+          <select class="select" id="protocol-scenario">
+            <option value="clean-interleave" selected>Clean Interleave</option>
+            <option value="stale-ttl-eviction">Stale TTL Eviction</option>
+            <option value="partition-rejoin-replay">Partition Rejoin Replay</option>
+            <option value="spoofed-seq-rejection">Spoofed Seq Rejection</option>
+            <option value="code-typo-storm">Code Typo Storm</option>
+          </select>
+        </div>
+        <div class="control-field">
+          <label for="protocol-ttl">TTL window <span class="mono" id="protocol-ttl-out">10.0 s</span></label>
+          <input id="protocol-ttl" type="range" min="1000" max="60000" step="500" value="10000" aria-describedby="protocol-ttl-out">
+        </div>
+        <div class="control-field">
+          <label for="protocol-lane">Highlighted lane</label>
+          <select class="select" id="protocol-lane">
+            <option value="" selected>None</option>
+            <option value="orchid">Orchid</option>
+            <option value="maple">Maple</option>
+            <option value="juniper">Juniper</option>
+            <option value="cobalt">Cobalt</option>
+          </select>
+        </div>
+        <button class="btn" id="btn-protocol-rerun" type="button">Re-run Scenarios</button>
+      </div>
+      <p class="readout-line mono" id="protocol-summary" role="status"></p>
+      <div class="table-scroll">
+        <table class="analytics-table protocol-table">
+          <caption>Fault scenario comparator. All five runs share the same ttl window.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Scenario</th>
+              <th scope="col">Steps</th>
+              <th scope="col">Accepted</th>
+              <th scope="col">Rejected</th>
+              <th scope="col">Top Rejection</th>
+              <th scope="col">Evicted</th>
+              <th scope="col">Precision</th>
+              <th scope="col">Replay</th>
+              <th scope="col">Catch Rate</th>
+              <th scope="col">Violations</th>
+            </tr>
+          </thead>
+          <tbody id="protocol-table-body"></tbody>
+        </table>
+      </div>
+      <div class="protocol-diagram">
+        <h3>Space-Time Diagram</h3>
+        <div class="st-scroll">
+          <svg
+            id="protocol-diagram-svg"
+            class="st-svg"
+            role="group"
+            aria-label="Space-time sequence diagram for the selected fault scenario"
+          ></svg>
+        </div>
+        <p class="st-detail mono" id="protocol-node-detail" role="status">Focus or tap an event node to read its trace.</p>
+      </div>
+      <div class="protocol-export">
+        <h3>Audited Export</h3>
+        <div class="export-bar" role="group" aria-label="Export formats">
+          <button class="btn btn-small" id="btn-exp-json" type="button">JSON</button>
+          <button class="btn btn-small" id="btn-exp-csv" type="button">CSV</button>
+          <button class="btn btn-small" id="btn-exp-md" type="button">Markdown</button>
+          <button class="btn btn-small" id="btn-exp-link" type="button">Copy #rr= Link</button>
+          <button class="btn btn-small" id="btn-exp-tamper" type="button">Verify And Tamper</button>
+        </div>
+        <p class="digest-line mono" id="protocol-digest"></p>
+        <p class="export-status mono" id="protocol-export-status" role="status"></p>
+        <pre class="export-out" id="protocol-export-out" tabindex="0" aria-label="Export preview"></pre>
+      </div>
+      <div class="protocol-selftest">
+        <h3>In-Page Self-Tests</h3>
+        <div class="selftest-bar">
+          <button class="btn btn-small" id="btn-selftest" type="button">Run Self-Tests</button>
+          <p class="mono" id="selftest-summary" role="status"></p>
+        </div>
+        <ol class="selftest-list" id="selftest-list"></ol>
+      </div>
+    </section>
+
     <section class="zone zone-engine" aria-labelledby="engine-title">
       <h2 id="engine-title">How The Engine Works</h2>
       <p class="zone-line">

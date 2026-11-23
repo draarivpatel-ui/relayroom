@@ -976,6 +976,426 @@ function renderAnalytics() {
   ]);
 }
 
+/* Protocol Stress and Space-Time Lab ------------------------------ */
+
+// The lab module is optional: if protocol-lab.js is absent the section
+// stays hidden and the rest of the page is untouched.
+const proto = {
+  module: null,
+  results: [],
+  scenario: "clean-interleave",
+  ttlMs: HEARTBEAT_TTL_MS,
+  lane: ""
+};
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const ST_LANE_X = [150, 300, 450, 600];
+const ST_TOP = 46;
+const ST_HEIGHT = 330;
+const ST_BOTTOM = 26;
+
+function protoSelectedResult() {
+  return proto.results.find((result) => result.ok && result.id === proto.scenario) ?? null;
+}
+
+function protoState() {
+  return { roomCode: sim.roomCode, ttlMs: proto.ttlMs, lane: proto.lane, scenario: proto.scenario };
+}
+
+function protoAuditRecord() {
+  const mod = proto.module;
+  const state = protoState();
+  return mod.auditRecord(mod.protocolStateKey(state), () =>
+    mod.buildAuditPayload({ state, results: proto.results, selected: proto.scenario }));
+}
+
+function updateProtocolSummary() {
+  const accepted = proto.results.reduce((sum, r) => sum + r.accepted, 0);
+  const rejected = proto.results.reduce((sum, r) => sum + r.rejected, 0);
+  const evictions = proto.results.reduce((sum, r) => sum + r.evictions.count, 0);
+  const violations = proto.results.reduce((sum, r) => sum + r.auditViolations, 0);
+  const storm = proto.results.find((r) => r.checksum);
+  const catchRate = storm ? `${Math.round(storm.checksum.catchRate * 1000) / 10}%` : "n/a";
+  $("protocol-summary").textContent =
+    `${proto.results.length} scenarios at ttl ${fmtMs(proto.ttlMs)}: ${accepted} accepted, ` +
+    `${rejected} rejected, ${evictions} stale evictions, checksum catch rate ${catchRate}, ` +
+    `${violations} audit violations.`;
+}
+
+function renderProtocolTable() {
+  const body = $("protocol-table-body");
+  if (!body) return;
+  body.replaceChildren();
+  for (const result of proto.results) {
+    const tr = document.createElement("tr");
+    if (result.id === proto.scenario) tr.dataset.active = "true";
+    const top = result.reasonHistogram.length
+      ? `${result.reasonHistogram[0].reason} x${result.reasonHistogram[0].count}`
+      : "none";
+    const cells = [
+      result.title,
+      result.steps,
+      result.accepted,
+      result.rejected,
+      top,
+      result.evictions.count,
+      result.evictions.precision,
+      result.replay.expectedCount ? `${result.replay.returned}/${result.replay.expectedCount}` : "-",
+      result.checksum ? result.checksum.catchRate : "-",
+      result.auditViolations
+    ];
+    for (const cell of cells) {
+      const td = document.createElement("td");
+      td.textContent = String(cell);
+      tr.appendChild(td);
+    }
+    tr.addEventListener("click", () => {
+      proto.scenario = result.id;
+      syncProtocolControls();
+      renderProtocolSelection();
+    });
+    body.appendChild(tr);
+  }
+}
+
+function renderSpaceTimeDiagram() {
+  const svg = $("protocol-diagram-svg");
+  const detail = $("protocol-node-detail");
+  if (!svg) return;
+  svg.replaceChildren();
+  const result = protoSelectedResult();
+  if (!result || typeof document.createElementNS !== "function") {
+    if (detail) {
+      detail.textContent = result
+        ? "The space-time diagram needs SVG support in this browser."
+        : "No scenario result to draw.";
+    }
+    return;
+  }
+  const model = proto.module.buildSpaceTimeModel(result, { highlightLane: proto.lane });
+  const usableH = ST_HEIGHT - ST_TOP - ST_BOTTOM;
+  const yOf = (t) => (model.maxTime > 0 ? ST_TOP + (t / model.maxTime) * usableH : ST_TOP + usableH);
+  const laneX = (index) => ST_LANE_X[index] ?? 0;
+  const el = (tag, attrs) => {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    return node;
+  };
+  const dimmed = (lane) => proto.lane !== "" && lane !== proto.lane;
+
+  svg.setAttribute("viewBox", `0 0 720 ${ST_HEIGHT}`);
+
+  for (const span of model.spans) {
+    const y1 = yOf(span.fromTime) - 5;
+    const y2 = yOf(span.toTime) + 5;
+    if (span.kind === "silent" && span.laneIndex >= 0) {
+      svg.appendChild(el("rect", {
+        x: laneX(span.laneIndex) - 20, y: y1, width: 40, height: y2 - y1, rx: 6,
+        "class": "st-span-silent"
+      }));
+    } else if (span.kind === "replay") {
+      const laneWide = span.laneIndex >= 0;
+      svg.appendChild(el("rect", {
+        x: laneWide ? laneX(span.laneIndex) - 20 : 108, y: y1,
+        width: laneWide ? 40 : 574, height: y2 - y1, rx: 6,
+        "class": "st-span-replay"
+      }));
+    }
+  }
+
+  for (const tick of model.ticks) {
+    const ty = yOf(tick.time);
+    svg.appendChild(el("line", { x1: 96, x2: 682, y1: ty, y2: ty, "class": "st-tick" }));
+    const label = el("text", { x: 88, y: ty + 3, "class": "st-tick-label", "text-anchor": "end" });
+    label.textContent = tick.label;
+    svg.appendChild(label);
+  }
+
+  model.lanes.forEach((lane, index) => {
+    const x = laneX(index);
+    const lifeline = el("line", {
+      x1: x, x2: x, y1: ST_TOP - 4, y2: ST_TOP + usableH, "class": "st-life"
+    });
+    if (dimmed(lane)) lifeline.setAttribute("class", "st-life st-dim");
+    svg.appendChild(lifeline);
+    const name = el("text", {
+      x, y: ST_TOP - 14, "class": dimmed(lane) ? "st-lane-label st-dim" : "st-lane-label",
+      "text-anchor": "middle"
+    });
+    name.textContent = NAMES.get(lane) ?? lane;
+    svg.appendChild(name);
+  });
+
+  for (const arrow of model.arrows) {
+    if (arrow.fromIndex < 0 || arrow.toIndex < 0) continue;
+    const ay = yOf(arrow.time);
+    const x1 = laneX(arrow.fromIndex);
+    const x2 = laneX(arrow.toIndex);
+    const dir = x2 > x1 ? 1 : -1;
+    const lane = model.lanes[arrow.toIndex];
+    const arrowClass = `st-arrow st-arrow-${arrow.kind}${dimmed(lane) && dimmed(model.lanes[arrow.fromIndex]) ? " st-dim" : ""}`;
+    svg.appendChild(el("line", {
+      x1: x1 + dir * 8, y1: ay, x2: x2 - dir * 10, y2: ay, "class": arrowClass
+    }));
+    svg.appendChild(el("path", {
+      d: `M ${x2 - dir * 10} ${ay - 4} L ${x2 - dir * 2} ${ay} L ${x2 - dir * 10} ${ay + 4} Z`,
+      "class": `st-arrowhead st-arrow-${arrow.kind}`
+    }));
+  }
+
+  for (const node of model.nodes) {
+    if (node.laneIndex < 0) continue;
+    const g = el("g", {
+      "class": "st-node",
+      "data-lane": node.lane,
+      "data-type": node.type,
+      "data-seq": node.seq,
+      tabindex: "0",
+      focusable: "true",
+      role: "button",
+      "aria-label": node.label
+    });
+    g.appendChild(el("circle", {
+      cx: laneX(node.laneIndex),
+      cy: yOf(node.time),
+      r: node.type === "heartbeat" ? 3 : 5.5
+    }));
+    const title = el("title", {});
+    title.textContent = node.label;
+    g.appendChild(title);
+    const showDetail = () => {
+      if (detail) detail.textContent = node.label;
+    };
+    g.addEventListener("focus", showDetail);
+    g.addEventListener("click", showDetail);
+    if (dimmed(node.lane)) g.classList.add("st-dim");
+    svg.appendChild(g);
+  }
+
+  for (const cut of model.cutoffs) {
+    if (cut.laneIndex < 0) continue;
+    const x = laneX(cut.laneIndex);
+    const cy = yOf(cut.time);
+    svg.appendChild(el("path", {
+      d: `M ${x - 7} ${cy - 7} L ${x + 7} ${cy + 7} M ${x + 7} ${cy - 7} L ${x - 7} ${cy + 7}`,
+      "class": "st-cut"
+    }));
+  }
+
+  if (detail && model.eventCount > 0) {
+    detail.textContent = `${model.eventCount} events across ${model.lanes.length} lanes. Focus or tap a node for its trace.`;
+  }
+}
+
+function updateDigestLine() {
+  const line = $("protocol-digest");
+  if (!line) return;
+  line.textContent = `sha256 ${protoAuditRecord().digest}`;
+}
+
+function renderProtocolSelection() {
+  renderProtocolTable();
+  renderSpaceTimeDiagram();
+  updateProtocolSummary();
+  updateDigestLine();
+}
+
+function renderProtocolSuite() {
+  proto.results = proto.module.compareFaultScenarios({
+    ttlMs: proto.ttlMs,
+    roomCode: sim.roomCode
+  });
+  renderProtocolSelection();
+}
+
+function copyToClipboard(text) {
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {}, () => {});
+    }
+  } catch {
+    // Clipboard access is optional; the preview pane always shows the text.
+  }
+}
+
+function protoExport(format) {
+  const mod = proto.module;
+  const record = protoAuditRecord();
+  const out = $("protocol-export-out");
+  const status = $("protocol-export-status");
+  let text = "";
+  if (format === "json") text = mod.exportAuditJSON(record);
+  else if (format === "csv") text = mod.exportAuditCSV(record);
+  else text = mod.exportAuditMarkdown(record);
+  if (out) out.textContent = text;
+  copyToClipboard(text);
+  if (status) status.textContent = `${format.toUpperCase()} export ready, sha256 ${record.digest.slice(0, 16)}...`;
+}
+
+function protoShareLink() {
+  const mod = proto.module;
+  const out = $("protocol-export-out");
+  const status = $("protocol-export-status");
+  const hash = mod.encodeHashState(protoState());
+  if (!hash) {
+    if (status) status.textContent = "Bookmark state failed validation.";
+    return;
+  }
+  let link = hash;
+  try {
+    if (typeof location !== "undefined" && typeof location.href === "string") {
+      link = location.href.split("#")[0] + hash;
+    }
+  } catch {
+    link = hash;
+  }
+  if (out) out.textContent = link;
+  copyToClipboard(link);
+  if (status) status.textContent = "Share link ready. It restores this scenario, ttl, lane and room code on load.";
+}
+
+function protoTamperDemo() {
+  const mod = proto.module;
+  const record = protoAuditRecord();
+  const clean = mod.exportAuditJSON(record);
+  const verifyClean = mod.verifyAuditJSON(clean);
+  const tampered = mod.tamperAuditJSON(clean);
+  const verifyTampered = mod.verifyAuditJSON(tampered);
+  const out = $("protocol-export-out");
+  const status = $("protocol-export-status");
+  if (out) {
+    out.textContent = [
+      `1. export sha256 ${record.digest}`,
+      `2. verify clean export: ${verifyClean.ok ? "PASS" : "FAIL"} (${verifyClean.reason})`,
+      "3. one accepted count flipped inside the JSON",
+      `4. verify tampered export: ${verifyTampered.ok ? "PASS" : "FAIL"} (${verifyTampered.reason})`,
+      "",
+      "The digest catches the edit without any key or account."
+    ].join("\n");
+  }
+  if (status) {
+    status.textContent = verifyClean.ok && !verifyTampered.ok
+      ? "Verify and tamper demo passed."
+      : "Unexpected result, read the output pane.";
+  }
+}
+
+function renderSelfTests() {
+  const mod = proto.module;
+  const list = $("selftest-list");
+  const summary = $("selftest-summary");
+  const tests = mod.runSelfTests();
+  const passed = tests.filter((entry) => entry.ok).length;
+  if (list) {
+    list.replaceChildren();
+    for (const entry of tests) {
+      const li = document.createElement("li");
+      li.dataset.ok = String(entry.ok);
+      const name = document.createElement("span");
+      name.textContent = entry.name;
+      const detailLine = document.createElement("span");
+      detailLine.className = "selftest-detail";
+      detailLine.textContent = entry.detail;
+      li.append(name, detailLine);
+      list.appendChild(li);
+    }
+  }
+  if (summary) summary.textContent = `${passed}/${tests.length} passing`;
+}
+
+function syncProtocolControls() {
+  const scenario = $("protocol-scenario");
+  if (scenario) scenario.value = proto.scenario;
+  const ttl = $("protocol-ttl");
+  if (ttl) ttl.value = String(proto.ttlMs);
+  const ttlOut = $("protocol-ttl-out");
+  if (ttlOut) ttlOut.textContent = fmtMs(proto.ttlMs);
+  const lane = $("protocol-lane");
+  if (lane) lane.value = proto.lane;
+}
+
+// A #rr= bookmark restores the full lab state. Anything malformed or
+// hostile is refused whole: the codec never applies a partial state.
+function applyHashBookmark() {
+  const mod = proto.module;
+  if (!mod) return false;
+  let hash = "";
+  try {
+    hash = typeof location !== "undefined" && typeof location.hash === "string" ? location.hash : "";
+  } catch {
+    hash = "";
+  }
+  if (!hash.startsWith("#rr=")) return false;
+  const decoded = mod.decodeHashState(hash);
+  const status = $("protocol-export-status");
+  if (!decoded.ok) {
+    if (status) status.textContent = `Bookmark ignored: ${decoded.reason}.`;
+    return false;
+  }
+  proto.scenario = decoded.state.scenario;
+  proto.ttlMs = decoded.state.ttlMs;
+  proto.lane = decoded.state.lane;
+  sim.roomCode = decoded.state.roomCode;
+  renderCodeTiles(sim.roomCode);
+  resetSim();
+  if (status) status.textContent = "Bookmark applied: scenario, ttl, lane and room code restored.";
+  return true;
+}
+
+function wireProtocol() {
+  $("protocol-scenario")?.addEventListener("change", (event) => {
+    proto.scenario = event.target.value;
+    syncProtocolControls();
+    renderProtocolSelection();
+  });
+  $("protocol-ttl")?.addEventListener("input", (event) => {
+    const value = Number(event.target.value);
+    proto.ttlMs = Number.isFinite(value) && value > 0 ? value : HEARTBEAT_TTL_MS;
+    syncProtocolControls();
+    renderProtocolSuite();
+  });
+  $("protocol-lane")?.addEventListener("change", (event) => {
+    proto.lane = event.target.value;
+    renderProtocolSelection();
+  });
+  $("btn-protocol-rerun")?.addEventListener("click", renderProtocolSuite);
+  $("btn-exp-json")?.addEventListener("click", () => protoExport("json"));
+  $("btn-exp-csv")?.addEventListener("click", () => protoExport("csv"));
+  $("btn-exp-md")?.addEventListener("click", () => protoExport("md"));
+  $("btn-exp-link")?.addEventListener("click", protoShareLink);
+  $("btn-exp-tamper")?.addEventListener("click", protoTamperDemo);
+  $("btn-selftest")?.addEventListener("click", renderSelfTests);
+}
+
+async function initProtocolLab() {
+  const zone = $("protocol-zone");
+  if (!zone) return;
+  let mod = null;
+  try {
+    mod = await import("./protocol-lab.js");
+  } catch {
+    mod = null;
+  }
+  if (!mod) {
+    zone.hidden = true;
+    return;
+  }
+  proto.module = mod;
+  try {
+    applyHashBookmark();
+    syncProtocolControls();
+    renderProtocolSuite();
+    renderSelfTests();
+    wireProtocol();
+    zone.hidden = false;
+  } catch (error) {
+    // A broken lab must never take the rest of the page down with it.
+    proto.module = null;
+    zone.hidden = true;
+    console.error("protocol lab failed to initialize", error);
+  }
+}
+
 /* Wiring */
 
 function wire() {
@@ -1078,6 +1498,7 @@ labInit();
 updateValidator();
 wire();
 renderAnalytics();
+initProtocolLab();
 let analyticsTick = 0;
 const originalStepFrame = stepFrame;
 setInterval(() => {

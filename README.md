@@ -30,6 +30,16 @@ read the decision trace: what was accepted at which sequence, what was rejected 
 sweep evicted, and what a replay returned. Three presets (Ordering, Eviction, Replay) load ready
 made scripts that the test suite also runs.
 
+**Protocol Stress and Space-Time Lab.** Five deterministic fault scenarios (clean interleave,
+stale ttl eviction, partition rejoin replay, spoofed sequence rejection, code typo storm) run
+against the real `RelayEngine` and report accepted and rejected step counts, rejection reason
+histograms, eviction precision, replay completeness and the room code checksum catch rate. A four
+lane space time diagram renders every logged event as a keyboard focusable node with directed
+reply arrows, silent spans and eviction cutoffs. One canonical audit payload is stamped with a
+pure JS SHA-256 digest and exported as JSON, formula safe CSV or Markdown, an interactive
+verify/tamper demo shows the digest catching edits, a strict `#rr=` bookmark hash round trips the
+lab state, and sixteen in page self tests re-check the suite live.
+
 ## Honest Status
 
 - Everything runs locally in one page. There is no server, no backend and no network calls. The
@@ -50,7 +60,7 @@ deployable on GitHub Pages as is.
 npm test
 ```
 
-The `node:test` suite passes with no network and no installs (using `node --experimental-vm-modules --test`). It covers:
+The `node:test` suite passes 418 tests with no network and no installs (using `node --experimental-vm-modules --test`). It covers:
 
 - the 1,000 room code validation sweep, a 5,000 code collision sample checked against the birthday
   bound, and 6,000 single character mutations all rejected
@@ -61,6 +71,10 @@ The `node:test` suite passes with no network and no installs (using `node --expe
 - log integrity auditing, traffic telemetry, reply thread reconstruction, eviction reporting, and script coverage (`tests/analytics.test.js`)
 - the three Message Lab preset scripts, the exact scripts the UI ships
 - DOM structure, metadata, CSS hygiene, and interactive DOM/analytics execution (`tests/dom-smoke.test.js`, `tests/analytics-dom.test.js`)
+- the protocol lab: all five fault scenarios run against the engine, the space time model,
+  SHA-256 checked against `node:crypto` at block padding boundaries, digest parity across the
+  JSON, CSV and Markdown exporters, CSV formula injection escaping, the `#rr=` bookmark codec
+  against malformed hashes, and the live DOM wiring (`tests/protocol-lab.test.js`)
 
 ## Design Notes
 
@@ -82,7 +96,8 @@ The `node:test` suite passes with no network and no installs (using `node --expe
 | `app.js` | Page local scheduler, four virtual clients, lab, validator and analytics wiring |
 | `engine.js` | The Room Core: codes, RelayEngine, script runner, presets |
 | `analytics.js` | Pure log auditor, traffic telemetry, thread reconstruction, eviction and coverage reports |
-| `tests/` | `node:test` suite: room codes, engine, analytics, lab, and DOM/UI tests |
+| `protocol-lab.js` | Fault scenarios, space time model, SHA-256 audited exporter, `#rr=` codec, self tests |
+| `tests/` | `node:test` suite: room codes, engine, analytics, lab, protocol lab, and DOM/UI tests |
 
 ## License
 

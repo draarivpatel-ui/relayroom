@@ -23,19 +23,23 @@ Nothing has been pushed anywhere; the repo waits at
   replay window. Presets for Ordering, Eviction and Replay.
 - The Code Validator: live validation (format, charset, checksum) as you type, plus an in browser
   1,000 code sweep that mirrors the test suite checks and reports counts and duration.
-- `tests/`: 180 node:test tests across seven files (`room-codes.test.js`, `engine.test.js`,
-  `lab.test.js`, `dom-smoke.test.js`, `analytics.test.js`, `analytics-dom.test.js`, and
-  `hardening.test.js`, plus the shared `tests/helpers/dom.js` shim). No installs and no
-  network; run with `node --test`.
+- `protocol-lab.js` and the Protocol Stress and Space-Time Lab section: five deterministic fault
+  scenarios against the real engine, a four lane SVG space time diagram, a cached SHA-256 stamped
+  audit payload exported as JSON, CSV and Markdown, a strict `#rr=` bookmark codec, a verify/tamper
+  demo and sixteen in page self tests. The section stays hidden if the module fails to load.
+- `tests/`: 418 node:test tests across eight files (`room-codes.test.js`, `engine.test.js`,
+  `lab.test.js`, `dom-smoke.test.js`, `analytics.test.js`, `analytics-dom.test.js`,
+  `hardening.test.js`, `protocol-lab.test.js`, plus the shared `tests/helpers/dom.js` shim).
+  No installs and no network; run with `node --test`.
 - `README.md` (features limited to what works, transport honestly described as simulated with the
   WebSocket layer as the future drop in) and `LICENSE` (MIT).
 
 ## Exact Real Test Counts
 
-`node --test` on Node v26.8.1:
+`node --test` on Node v26.8.1 (last verified run: `nice -n 15 npm test` after the protocol lab landed):
 
-- tests: **180**, pass: **180**, fail: **0**, cancelled: **0**, skipped: **0**, todo: **0**
-- duration: about **200 to 300 ms** on this machine
+- tests: **418**, pass: **418**, fail: **0**, cancelled: **0**, skipped: **0**, todo: **0**
+- duration: about **400 to 500 ms** on this machine
 - inside those tests, loops run far more checks than the named count: the 1,000 code validation
   sweep asserts per code, the mutation sweep tries all 6,000 single character mutations of 1,000
   codes, and a 5,000 code sample is checked against the birthday collision bound
@@ -67,9 +71,14 @@ Nothing has been pushed anywhere; the repo waits at
 - Message Lab composes scripted sequences and explains every decision step by step: what was
   accepted at which sequence, what was rejected and why, who the sweep evicted, and exactly what a
   replay handed back.
-- A 77 test node:test suite validates 1,000 synthetic room codes for charset, checksum digit and
-  collision resistance, then covers ordering, eviction, replay, determinism, and DOM interactions
-  in under 90 ms with no network and no installs.
+- The Protocol Stress and Space-Time Lab runs five deterministic fault scenarios (clean
+  interleave, stale ttl eviction, partition rejoin replay, spoofed sequence rejection, code typo
+  storm) against the real engine, draws the run as a four lane space time diagram, and stamps one
+  SHA-256 digest across the JSON, CSV and Markdown exports so tampering is detectable.
+- A 418 test node:test suite validates 1,000 synthetic room codes for charset, checksum digit and
+  collision resistance, then covers ordering, eviction, replay, determinism, protocol fault
+  scenarios, the audited exporter and DOM interactions in under a second with no network and no
+  installs.
 - Backend ready by design: the WebSocket transport is a drop in replacement for the in page
   scheduler, calling the same engine methods and appending to the same log. Today it ships
   honestly labeled as a local simulation.
