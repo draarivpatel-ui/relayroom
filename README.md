@@ -60,7 +60,7 @@ deployable on GitHub Pages as is.
 npm test
 ```
 
-The `node:test` suite passes 418 tests with no network and no installs (using `node --experimental-vm-modules --test`). It covers:
+The `node:test` suite passes 420 tests with no network and no installs (using `node --experimental-vm-modules --test`). It covers:
 
 - the 1,000 room code validation sweep, a 5,000 code collision sample checked against the birthday
   bound, and 6,000 single character mutations all rejected
