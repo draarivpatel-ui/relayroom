@@ -202,6 +202,10 @@ export class RelayEngine {
     if (!this.clients.has(clientId)) {
       return { ok: false, reason: `${clientId} is not in the room.` };
     }
+    if (reason !== undefined && reason !== null && typeof reason !== "string") reason = "voluntary";
+    if (typeof reason === "string" && reason.length > MAX_LABEL_LENGTH) {
+      return { ok: false, reason: `A leave reason is at most ${MAX_LABEL_LENGTH} characters.` };
+    }
     const members = this.#members();
     this.clients.delete(clientId);
     const why = typeof reason === "string" && reason.trim().length > 0 ? reason : "voluntary";

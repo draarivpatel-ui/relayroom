@@ -838,6 +838,9 @@ export function verifyAuditJSON(jsonText) {
   if (parsed === null || typeof parsed !== "object" || parsed.payload === undefined) {
     return { ok: false, reason: "export has no payload" };
   }
+  if (parsed.format !== "relayroom-audit") {
+    return { ok: false, reason: "export format is not relayroom-audit" };
+  }
   const actual = sha256Hex(canonicalJson(parsed.payload));
   const expected = typeof parsed.sha256 === "string" ? parsed.sha256 : "";
   return {

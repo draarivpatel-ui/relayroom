@@ -499,6 +499,18 @@ test("removing an earlier step shifts the cursor instead of skipping a step", as
   assert.equal(entries[2].querySelector(".step-no").textContent, "2", "the step is now at list position two");
 });
 
+test("leave reasons obey the same protocol bounds as other client fields", () => {
+  const engine = freshEngine();
+  engine.join("orchid");
+  const longReason = "x".repeat(65);
+  const rejected = engine.leave("orchid", longReason);
+  assert.equal(rejected.ok, false, "an oversized leave reason must not enter the frozen audit log");
+  assert.equal(engine.clients.has("orchid"), true, "a rejected leave must not evict the client");
+  const accepted = engine.leave("orchid", "voluntary");
+  assert.equal(accepted.ok, true);
+  assert.equal(accepted.event.reason, "voluntary");
+});
+
 test("client names resolve through a Map, never through Object.prototype", () => {
   const source = fs.readFileSync(path.join(repoRoot, "app.js"), "utf8");
   assert.match(source, /const NAMES = new Map\(/);

@@ -1099,6 +1099,15 @@ test("auditRecord still caches correctly after many keys", () => {
   assert.equal(makeRecord("cache-grow-1"), makeRecord("cache-grow-1"));
 });
 
+test("verifyAuditJSON refuses a digest valid document with the wrong format tag", () => {
+  const record = makeRecord("format-tag");
+  const parsed = JSON.parse(exportAuditJSON(record));
+  parsed.format = "not-a-relayroom-audit";
+  const v = verifyAuditJSON(JSON.stringify(parsed));
+  assert.equal(v.ok, false, "a correct payload digest must not rescue the wrong export format");
+  assert.match(v.reason, /format/);
+});
+
 test("verifyAuditJSON refuses a payload whose sha field is forged to match nothing", () => {
   const record = makeRecord("forged");
   const parsed = JSON.parse(exportAuditJSON(record));
