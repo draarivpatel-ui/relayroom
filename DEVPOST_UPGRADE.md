@@ -21,7 +21,7 @@ Testing ES module UI wiring cleanly without a bundler or browser binary required
 
 ## Accomplishments that we're proud of
 
-- **420 automated tests passing (0 failures, 0 skips)** via `npm test`, covering pure invariants, deterministic simulation scripts, room code collision/mutation bounds, and live DOM analytics rendering.
+- **421 automated tests passing (0 failures, 0 skips)** via `npm test`, covering pure invariants, deterministic simulation scripts, room code collision/mutation bounds, and live DOM analytics rendering.
 - **Zero dependencies and zero network calls:** The entire simulator, analytics auditor, and DOM harness run locally in standard Node and modern browsers.
 
 ## What we learned & What's next
