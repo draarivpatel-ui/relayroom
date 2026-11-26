@@ -519,3 +519,13 @@ test("client names resolve through a Map, never through Object.prototype", () =>
   assert.equal(NAMES.get("__proto__") ?? "__proto__", "__proto__", "a proto id falls back to itself");
   assert.equal(NAMES.get("constructor") ?? "constructor", "constructor");
 });
+
+test("run instructions match how the page actually loads", () => {
+  // app.js is an ES module with static imports, so browsers block it over
+  // file://. The documented run path must serve over HTTP rather than claim a
+  // double click works, otherwise a judge sees a blank page.
+  assert.match(HTML, /<script type="module" src="app\.js"><\/script>/);
+  const readme = fs.readFileSync(path.join(repoRoot, "README.md"), "utf8");
+  assert.match(readme, /python3 -m http\.server/, "README must document serving over HTTP");
+  assert.equal(/`index\.html` in any modern browser/.test(readme), false, "README must not claim a bare file open works");
+});

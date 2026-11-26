@@ -51,8 +51,15 @@ lab state, and sixteen in page self tests re-check the suite live.
 
 ## Run It
 
-Open `index.html` in any modern browser. It is a static single page app with zero dependencies,
-deployable on GitHub Pages as is.
+Serve the folder over HTTP, then load it in any modern browser. The page is plain ES modules,
+which browsers block over `file://`, so double clicking `index.html` shows a blank page:
+
+```bash
+python3 -m http.server 8080
+# then visit http://localhost:8080/
+```
+
+It is a static single page app with zero dependencies, deployable on GitHub Pages as is.
 
 ## Run The Tests
 
