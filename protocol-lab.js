@@ -778,10 +778,14 @@ export function exportAuditJSON(record) {
 }
 
 export function csvCell(value) {
-  let text = value === null || value === undefined ? "" : String(value);
-  // Formula safety: a leading trigger character gets a quote prefix before
-  // any other escaping, so a spreadsheet shows it as text.
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  if (value === null || value === undefined) return "";
+  if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
+  let text = String(value);
+  // Formula safety: trigger characters hidden after whitespace, control
+  // characters, or Unicode format characters still get a quote prefix.
+  const lead = (text.match(/^[\s\p{Cc}\p{Cf}\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufe00-\ufe0f\ufeff]*/u) || [""])[0];
+  const rest = text.slice(lead.length);
+  if (lead.length > 0 || /^[=+\-@]/.test(rest)) text = `'${text}`;
   if (/[",\n]/.test(text)) text = `"${text.replace(/"/g, '""')}"`;
   return text;
 }
