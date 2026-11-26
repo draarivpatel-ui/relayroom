@@ -4,7 +4,6 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -178,6 +177,7 @@ export function makeDom(page) {
     }
     els.set(id, el);
   }
+  const nowBox = { t: 0 };
   const documentListeners = {};
   const document = {
     getElementById: (id) => els.get(id) ?? null,
@@ -195,10 +195,10 @@ export function makeDom(page) {
       for (const fn of documentListeners[type] ?? []) fn(event);
       return event;
     },
-    readyState: 'complete'
+    readyState: 'complete',
+    __relayNowBox: nowBox
   };
   const intervals = [];
-  const nowBox = { t: 0 };
   const globals = {
     document,
     window: { matchMedia: () => ({ matches: false }), print() {} },
@@ -214,40 +214,40 @@ export function makeDom(page) {
   return { document, els, intervals, globals, nowBox, getEl: (id) => els.get(id) ?? null };
 }
 
+let appModuleSerial = 0;
+const nativePerformanceNow = globalThis.performance.now.bind(globalThis.performance);
+let performanceShimInstalled = false;
+
+function installPerformanceShim() {
+  if (performanceShimInstalled) return;
+  performanceShimInstalled = true;
+  globalThis.performance.now = () => {
+    const box = globalThis.document?.__relayNowBox;
+    return box ? box.t : nativePerformanceNow();
+  };
+}
+
 export async function runAppModule(env) {
   const appPath = path.join(repoRoot, 'app.js');
-  const source = fs.readFileSync(appPath, 'utf8');
   const moduleUrl = pathToFileURL(appPath).href;
-  const context = vm.createContext(env.globals);
-  const syntheticFor = async (specifier, referencing) => {
-    const resolved = new URL(specifier, referencing);
-    const namespace = await import(resolved.href);
-    const keys = Object.keys(namespace);
-    return new vm.SyntheticModule(keys, function () {
-      for (const key of keys) this.setExport(key, namespace[key]);
-    }, { context, identifier: resolved.href });
-  };
-  const mod = new vm.SourceTextModule(source, {
-    context,
-    identifier: moduleUrl,
-    initializeImportMeta(meta) { meta.url = moduleUrl; },
-    // app.js lazy-loads optional modules with import(); resolve those
-    // through the same host linkage as the static imports.
-    importModuleDynamically: async (specifier, referrer) => {
-      const resolved = new URL(specifier, referrer?.identifier ?? moduleUrl);
-      const namespace = await import(resolved.href);
-      const keys = Object.keys(namespace);
-      const synth = new vm.SyntheticModule(keys, function () {
-        for (const key of keys) this.setExport(key, namespace[key]);
-      }, { context, identifier: resolved.href });
-      // Modules returned from this callback are not linked or evaluated by the
-      // runner, so the namespace would expose the names with unset values.
-      await synth.link(() => { throw new Error(`synthetic module has no deps: ${specifier}`); });
-      await synth.evaluate();
-      return synth;
-    }
-  });
-  await mod.link((spec, ref) => syntheticFor(spec, ref.identifier ?? moduleUrl));
-  await mod.evaluate();
-  return mod;
+  const nativeSetInterval = globalThis.setInterval;
+  const nativeClearInterval = globalThis.clearInterval;
+
+  // app.js is authored for a browser, so its free document and window bindings
+  // resolve on globalThis in Node too. Each boot installs a fresh document. The
+  // interval shim is needed only while the module evaluates; event handlers do
+  // not register new intervals later, and restoring the host timers keeps the
+  // test runner itself on real timers.
+  globalThis.document = env.document;
+  globalThis.window = env.globals.window;
+  installPerformanceShim();
+  globalThis.setInterval = env.globals.setInterval;
+  globalThis.clearInterval = env.globals.clearInterval;
+  try {
+    appModuleSerial += 1;
+    return await import(`${moduleUrl}?domshim=${appModuleSerial}`);
+  } finally {
+    globalThis.setInterval = nativeSetInterval;
+    globalThis.clearInterval = nativeClearInterval;
+  }
 }
