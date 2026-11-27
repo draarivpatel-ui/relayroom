@@ -707,8 +707,8 @@ const CSV_DANGER = ["=CMD()", "+1+1", "-1", "@SUM(A1)", "\tcmd", "\rcmd", "=2+3"
 for (const danger of CSV_DANGER) {
   test(`csvCell neutralizes formula trigger ${JSON.stringify(danger)}`, () => {
     const out = csvCell(danger);
-    assert.ok(out.startsWith("'"), `${JSON.stringify(out)} lost its quote prefix`);
-    assert.equal(out.slice(1), danger);
+    assert.ok(out.startsWith("'") || out.startsWith("\"'"), `${JSON.stringify(out)} lost its quote prefix`);
+    assert.equal(out.startsWith("\"") ? out.slice(2, -1) : out.slice(1), danger);
   });
 }
 
@@ -1142,3 +1142,22 @@ test("deep frozen engine events survive the whole lab pipeline", () => {
 function protoShape(result) {
   return { roomCode: result.roomCode, ttlMs: result.ttlMs, lane: "", scenario: result.id };
 }
+
+test("canonicalJson rejects cyclic and over-deep structures without hanging", () => {
+  const cyclic = {};
+  cyclic.self = cyclic;
+  assert.throws(() => canonicalJson(cyclic), /cyclic/i);
+  let deep = 0;
+  for (let i = 0; i < 203; i += 1) deep = { a: deep };
+  assert.throws(() => canonicalJson(deep), /depth limit|cyclic/i);
+});
+
+test("csvCell quotes carriage returns as structural characters", () => {
+  assert.equal(csvCell("one\rtwo"), '"one\rtwo"');
+});
+
+test("decodeHashState rejects noncanonical ttl spellings", () => {
+  for (const ttl of ["10000 ", "010000", "1e4", "+10000"]) {
+    assert.equal(decodeHashState(`#rr=1|clean-interleave|${ttl}|-|${PROTOCOL_ROOM}`).ok, false, ttl);
+  }
+});

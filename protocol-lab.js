@@ -137,26 +137,34 @@ export function sha256Hex(input) {
 // dropped like JSON.stringify drops them. Two logically equal states always
 // produce the same canonical string and therefore the same digest.
 
+const CANONICAL_DEPTH_LIMIT = 200;
+
 export function canonicalJson(value) {
-  if (value === null || typeof value === "boolean" || typeof value === "string") {
-    return JSON.stringify(value);
-  }
-  if (typeof value === "number") {
-    return Number.isFinite(value) ? JSON.stringify(value) : "null";
-  }
-  if (Array.isArray(value)) {
-    return `[${value.map((item) => canonicalJson(item === undefined ? null : item)).join(",")}]`;
-  }
-  if (typeof value === "object") {
-    const parts = [];
-    for (const key of Object.keys(value).sort()) {
-      const item = value[key];
-      if (item === undefined || typeof item === "function") continue;
-      parts.push(`${JSON.stringify(key)}:${canonicalJson(item)}`);
+  function write(item, stack, depth) {
+    if (item === null || typeof item === "boolean" || typeof item === "string") {
+      return JSON.stringify(item);
     }
-    return `{${parts.join(",")}}`;
+    if (typeof item === "number") {
+      return Number.isFinite(item) ? JSON.stringify(item) : "null";
+    }
+    if (Array.isArray(item) || typeof item === "object") {
+      if (depth > CANONICAL_DEPTH_LIMIT) throw new TypeError("nested value exceeds the canonical depth limit");
+      if (stack.includes(item)) throw new TypeError("cyclic value cannot be canonicalized");
+      const next = stack.concat([item]);
+      if (Array.isArray(item)) {
+        return `[${item.map((entry) => write(entry === undefined ? null : entry, next, depth + 1)).join(",")}]`;
+      }
+      const parts = [];
+      for (const key of Object.keys(item).sort()) {
+        const child = item[key];
+        if (child === undefined || typeof child === "function") continue;
+        parts.push(`${JSON.stringify(key)}:${write(child, next, depth + 1)}`);
+      }
+      return `{${parts.join(",")}}`;
+    }
+    return "null";
   }
-  return "null";
+  return write(value, [], 0);
 }
 
 /* --------------------------- fault scenarios --------------------------- */
@@ -786,7 +794,7 @@ export function csvCell(value) {
   const lead = (text.match(/^[\s\p{Cc}\p{Cf}\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufe00-\ufe0f\ufeff]*/u) || [""])[0];
   const rest = text.slice(lead.length);
   if (lead.length > 0 || /^[=+\-@]/.test(rest)) text = `'${text}`;
-  if (/[",\n]/.test(text)) text = `"${text.replace(/"/g, '""')}"`;
+  if (/[",\n\r]/.test(text)) text = `"${text.replace(/"/g, '""')}"`;
   return text;
 }
 
@@ -845,7 +853,12 @@ export function verifyAuditJSON(jsonText) {
   if (parsed.format !== "relayroom-audit") {
     return { ok: false, reason: "export format is not relayroom-audit" };
   }
-  const actual = sha256Hex(canonicalJson(parsed.payload));
+  let actual;
+  try {
+    actual = sha256Hex(canonicalJson(parsed.payload));
+  } catch {
+    return { ok: false, reason: "payload cannot be canonicalized safely" };
+  }
   const expected = typeof parsed.sha256 === "string" ? parsed.sha256 : "";
   return {
     ok: actual === expected && expected.length === 64,
@@ -899,9 +912,10 @@ export function decodeHashState(hash) {
   const [version, scenario, ttlRaw, laneRaw, roomRaw] = parts;
   if (version !== HASH_VERSION) return { ok: false, reason: `unsupported version ${version}` };
   if (roomRaw.length !== 6) return { ok: false, reason: "room code must be six characters" };
+  if (!/^(?:[1-9]\d{3}|[1-5]\d{4}|60000)$/.test(ttlRaw)) return { ok: false, reason: "ttl must be canonical decimal milliseconds" };
   const state = normalizeHashState({
     scenario,
-    ttlMs: ttlRaw === "" ? NaN : Number(ttlRaw),
+    ttlMs: Number(ttlRaw),
     lane: laneRaw === "-" ? "" : laneRaw,
     roomCode: roomRaw
   });

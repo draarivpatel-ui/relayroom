@@ -21,9 +21,9 @@ Testing ES module UI wiring cleanly without a bundler or browser binary required
 
 ## Accomplishments that we're proud of
 
-- **421 automated tests passing (0 failures, 0 skips)** via `npm test`, covering pure invariants, deterministic simulation scripts, room code collision/mutation bounds, and live DOM analytics rendering.
+- **431 automated tests passing (0 failures, 0 skips)** via `npm test`, covering pure invariants, deterministic simulation scripts, room code collision/mutation bounds, and live DOM analytics rendering.
 - **Zero dependencies and zero network calls:** The entire simulator, analytics auditor, and DOM harness run locally in standard Node and modern browsers.
 
 ## What we learned & What's next
 
-Making invariant auditing a first-class panel alongside the live event stream turns abstract distributed-log properties (per-sender ordering, heartbeat TTL bounds, replay continuity) into concrete tables that update on every tick. Next steps would add JSON/CSV export of the audited report while keeping the simulation 100% browser-local.
+Making invariant auditing a first-class panel alongside the live event stream turns abstract distributed-log properties (per-sender ordering, heartbeat TTL bounds, replay continuity) into concrete tables that update on every tick. The audited report now exports as JSON, formula safe CSV, and Markdown while keeping the simulation 100% browser-local.

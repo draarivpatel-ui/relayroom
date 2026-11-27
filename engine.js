@@ -12,6 +12,7 @@ export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_BASE_LENGTH = 5;
 export const CODE_LENGTH = 6;
 export const HEARTBEAT_TTL_MS = 10000;
+export const MAX_CLOCK_MS = Number.MAX_SAFE_INTEGER;
 
 // Position weights for the checksum digit. All are nonzero mod 31 and all
 // are distinct, so any single character substitution or adjacent swap in
@@ -271,7 +272,9 @@ export class RelayEngine {
   // stay nondecreasing no matter what a script asks for.
   tick(deltaMs = 0) {
     const delta = Number(deltaMs);
-    this.time += Number.isFinite(delta) && delta > 0 ? delta : 0;
+    if (Number.isFinite(delta) && delta > 0) {
+      this.time = Math.min(MAX_CLOCK_MS, this.time + delta);
+    }
     return this.sweep(this.time);
   }
 

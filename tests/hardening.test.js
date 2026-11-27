@@ -529,3 +529,12 @@ test("run instructions match how the page actually loads", () => {
   assert.match(readme, /python3 -m http\.server/, "README must document serving over HTTP");
   assert.equal(/`index\.html` in any modern browser/.test(readme), false, "README must not claim a bare file open works");
 });
+
+test("repeated huge clock advances stay finite", () => {
+  const engine = freshEngine();
+  engine.join("orchid");
+  engine.tick(Number.MAX_VALUE);
+  engine.tick(Number.MAX_VALUE);
+  assert.equal(Number.isFinite(engine.time), true);
+  assert.equal(engine.time, Number.MAX_SAFE_INTEGER);
+});
