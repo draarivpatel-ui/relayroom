@@ -145,7 +145,11 @@ export class RelayEngine {
   constructor({ roomCode = "", heartbeatTtlMs = HEARTBEAT_TTL_MS, time = 0 } = {}) {
     this.roomCode = typeof roomCode === "string" ? roomCode : "";
     this.heartbeatTtlMs = heartbeatTtlMs;
-    this.time = time;
+    // The initial clock is part of the same monotone-time contract as tick():
+    // clamp hostile or overflowing values before they can be stamped into
+    // history and then reversed by the MAX_CLOCK_MS ceiling.
+    const start = typeof time === "number" && Number.isFinite(time) ? time : 0;
+    this.time = Math.min(MAX_CLOCK_MS, Math.max(0, start));
     this.log = [];
     this.clients = new Map();
     this.nextSeq = 1;

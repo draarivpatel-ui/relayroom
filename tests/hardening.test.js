@@ -10,6 +10,7 @@ import path from "node:path";
 import {
   CHECKSUM_WEIGHTS,
   HEARTBEAT_TTL_MS,
+  MAX_CLOCK_MS,
   RelayEngine,
   createRng,
   generateRoomCode,
@@ -96,6 +97,25 @@ test("tick clamps negative, text and non finite deltas to zero", () => {
   assert.equal(engine.time, start);
   engine.tick(1500);
   assert.equal(engine.time, start + 1500);
+});
+
+test("constructor clamps hostile initial clocks into the monotone range", () => {
+  for (const [hostile, expected] of [
+    [NaN, 0], [Infinity, 0], [-Infinity, 0], ["later", 0], [{}, 0], [-250, 0],
+    [MAX_CLOCK_MS + 1000, MAX_CLOCK_MS]
+  ]) {
+    const engine = new RelayEngine({ roomCode: ROOM, time: hostile });
+    assert.equal(engine.time, expected, `initial time ${String(hostile)}`);
+  }
+  const engine = new RelayEngine({ roomCode: ROOM, time: MAX_CLOCK_MS + 1000 });
+  engine.join("orchid");
+  engine.tick(1);
+  engine.heartbeat("orchid");
+  const times = engine.log.map((event) => event.time);
+  for (const value of times) assert.ok(Number.isFinite(value), "event time must stay finite");
+  for (let i = 1; i < times.length; i += 1) {
+    assert.ok(times[i] >= times[i - 1], "log timestamps must stay nondecreasing");
+  }
 });
 
 test("an advance step asking for a negative span never rewinds the clock", () => {
