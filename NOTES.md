@@ -26,18 +26,19 @@ The source is published at https://github.com/draarivpatel-ui/relayroom. Author:
   scenarios against the real engine, a four lane SVG space time diagram, a cached SHA-256 stamped
   audit payload exported as JSON, CSV and Markdown, a strict `#rr=` bookmark codec, a verify/tamper
   demo and sixteen in page self tests. The section stays hidden if the module fails to load.
-- `tests/`: 432 node:test tests across eight files (`room-codes.test.js`, `engine.test.js`,
+- `tests/`: 434 node:test tests across eleven files (`room-codes.test.js`, `engine.test.js`,
   `lab.test.js`, `dom-smoke.test.js`, `analytics.test.js`, `analytics-dom.test.js`,
-  `hardening.test.js`, `protocol-lab.test.js`, plus the shared `tests/helpers/dom.js` shim).
+  `hardening.test.js`, `protocol-lab.test.js`, `batch5-security.test.js`, `static-integrity.test.js`,
+  `social-card.test.js`, plus the shared `tests/helpers/dom.js` shim).
   No installs and no network; run with `npm test`.
 - `README.md` (features limited to what works, transport honestly described as simulated with the
   WebSocket layer as the future drop in) and `LICENSE` (MIT).
 
 ## Exact Real Test Counts
 
-`npm test` on Node v26.13.1 (last verified run after clock initialization hardening):
+`npm test` on Node v26.8.1 (last verified run after adding the social card regression tests):
 
-- tests: **432**, pass: **432**, fail: **0**, cancelled: **0**, skipped: **0**, todo: **0**
+- tests: **434**, pass: **434**, fail: **0**, cancelled: **0**, skipped: **0**, todo: **0**
 - duration: about **400 to 500 ms** on this machine
 - inside those tests, loops run far more checks than the named count: the 1,000 code validation
   sweep asserts per code, the mutation sweep tries all 6,000 single character mutations of 1,000
@@ -74,7 +75,7 @@ The source is published at https://github.com/draarivpatel-ui/relayroom. Author:
   interleave, stale ttl eviction, partition rejoin replay, spoofed sequence rejection, code typo
   storm) against the real engine, draws the run as a four lane space time diagram, and stamps one
   SHA-256 digest across the JSON, CSV and Markdown exports so tampering is detectable.
-- A 432 test node:test suite validates 1,000 synthetic room codes for charset, checksum digit and
+- A 434 test node:test suite validates 1,000 synthetic room codes for charset, checksum digit and
   collision resistance, then covers ordering, eviction, replay, determinism, protocol fault
   scenarios, the audited exporter and DOM interactions in under a second with no network and no
   installs.

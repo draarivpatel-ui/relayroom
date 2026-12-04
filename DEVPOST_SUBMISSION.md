@@ -52,7 +52,7 @@ The hardest problem was keeping concurrency understandable without hiding the ha
 ## Accomplishments that we're proud of
 
 - The append-only log, sender counters, ttl eviction and replay behavior are all testable from the page itself.
-- The repository documentation records 432 passing `node:test` tests after the last verified run, with no package install and no network required.
+- The repository documentation records 434 passing `node:test` tests after the last verified run, with no package install and no network required.
 - The room-code sweep checks 1,000 generated codes and 6,000 single-character mutations in the browser.
 - The protocol lab turns fault injection into evidence: comparator rows, a space-time diagram and one digest across JSON, formula-safe CSV and Markdown exports.
 - The interface is keyboard operable, locally scoped and honest about being a simulation rather than a live backend.

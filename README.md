@@ -70,7 +70,7 @@ It is a static single page app with zero dependencies, deployable on GitHub Page
 npm test
 ```
 
-The `node:test` suite passes 432 tests with no network and no installs. It covers:
+The `node:test` suite passes 434 tests with no network and no installs. It covers:
 
 - the 1,000 room code validation sweep, a 5,000 code collision sample checked against the birthday
   bound, and 6,000 single character mutations all rejected
