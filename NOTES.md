@@ -1,8 +1,7 @@
 # RelayRoom Build Notes
 
 Overnight local pre-build for the CSC Winter Sparkathon (submission window opens Oct 29, 2026).
-Nothing has been pushed anywhere; the repo waits at
-`personal/Contest Submissions 2026-2027/Hark-Hackathons/repos/relayroom/`. Author: Aariv Patel.
+The source is published at https://github.com/draarivpatel-ui/relayroom. Author: Aariv Patel.
 
 ## What Was Built
 
