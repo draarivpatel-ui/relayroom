@@ -9,6 +9,16 @@ RelayRoom turns one browser tab into a four-device relay room where every join, 
 - Live Demo URL: https://aariv.xyz/relayroom/
 - Repo URL: https://github.com/draarivpatel-ui/relayroom
 
+## 30-second Judge Demo Script
+
+0:00 to 0:06 - Open the live demo and press **Run 30s Judge Demo** above the fold. Read the one-sentence problem frame: teams hurt when ordering, eviction and replay failures stay invisible.
+
+0:06 to 0:18 - Read the live proof card as it fills with computed metrics from the real RelayEngine run: thirty virtual seconds, strict sequence growth, accepted and rejected writes, one stale eviction, rejoin replay and audit violations.
+
+0:18 to 0:27 - Point to the decision highlights under the metrics. The card quotes the exact eviction sequence, silence duration, replay window and audit result rather than a canned score.
+
+0:27 to 0:30 - Scroll once into the Relay Stream and Message Lab and explain that the same deterministic engine powers every control below. The deep dive script remains available for a full minute.
+
 ## 60-second Judge Demo Script
 
 0:00 to 0:08 - Open the live demo. Point out the Local Simulation badge, the six-character room code tiles, and the four devices in the Virtual Client Grid: Orchid, Maple, Juniper and Cobalt.

@@ -976,6 +976,150 @@ function renderAnalytics() {
   ]);
 }
 
+const JUDGE_SCRIPT = [
+  { op: "join", client: "orchid" },
+  { op: "join", client: "maple" },
+  { op: "join", client: "juniper" },
+  { op: "join", client: "cobalt" },
+  { op: "send", client: "orchid", text: "Incident bridge open." },
+  { op: "send", client: "maple", text: "Queue mirror is clean." },
+  { op: "send", client: "juniper", kind: "reply", replyTo: 5, text: "On seq 5: order is visible." },
+  { op: "send", client: "cobalt", kind: "ack", replyTo: 6, text: "Ack, seq 6." },
+  { op: "join", client: "maple" },
+  { op: "send", client: "ghost", text: "A ghost write must fail." },
+  { op: "advance", ms: 3000 },
+  { op: "heartbeat", client: "orchid" },
+  { op: "heartbeat", client: "maple" },
+  { op: "heartbeat", client: "juniper" },
+  { op: "heartbeat", client: "cobalt" },
+  { op: "send", client: "orchid", text: "First checkpoint held." },
+  { op: "advance", ms: 4000 },
+  { op: "heartbeat", client: "orchid" },
+  { op: "heartbeat", client: "maple" },
+  { op: "heartbeat", client: "juniper" },
+  { op: "send", client: "maple", text: "Second checkpoint held." },
+  { op: "advance", ms: 4000 },
+  { op: "heartbeat", client: "orchid" },
+  { op: "heartbeat", client: "maple" },
+  { op: "heartbeat", client: "juniper" },
+  { op: "advance", ms: 4500 },
+  { op: "send", client: "cobalt", text: "Still here?" },
+  { op: "send", client: "orchid", text: "Cobalt missed the handoff." },
+  { op: "send", client: "juniper", kind: "reply", replyTo: 17, text: "On seq 17: the gap is explained." },
+  { op: "join", client: "cobalt" },
+  { op: "replay", fromSeq: 12 },
+  { op: "heartbeat", client: "cobalt" },
+  { op: "advance", ms: 4500 },
+  { op: "heartbeat", client: "orchid" },
+  { op: "heartbeat", client: "maple" },
+  { op: "heartbeat", client: "juniper" },
+  { op: "heartbeat", client: "cobalt" },
+  { op: "send", client: "maple", kind: "ack", replyTo: 22, text: "Ack, seq 22." },
+  { op: "advance", ms: 5000 },
+  { op: "send", client: "orchid", text: "Final checkpoint is open." },
+  { op: "heartbeat", client: "orchid" },
+  { op: "heartbeat", client: "maple" },
+  { op: "heartbeat", client: "juniper" },
+  { op: "heartbeat", client: "cobalt" },
+  { op: "advance", ms: 5000 },
+  { op: "send", client: "maple", kind: "reply", replyTo: 31, text: "On seq 31: thirty seconds closed in order." }
+];
+
+function setJudgeText(id, value) {
+  const node = $(id);
+  if (node) node.textContent = String(value);
+}
+
+function appendJudgeHighlight(list, text) {
+  const item = document.createElement("li");
+  item.textContent = text;
+  list.appendChild(item);
+}
+
+function runJudgeDemo() {
+  const button = $("btn-judge-demo");
+  if (button) button.disabled = true;
+  try {
+    const roomCode = generateRoomCode(createRng(303030));
+    const engine = new RelayEngine({ roomCode });
+    const { trace, replay } = runScript(engine, JUDGE_SCRIPT);
+    const report = buildAnalyticsReport(engine.log, {
+      script: JUDGE_SCRIPT,
+      audit: { strictMembership: true },
+      traffic: { heartbeatTtlMs: HEARTBEAT_TTL_MS }
+    });
+    const accepted = trace.filter((entry) => entry.ok).length;
+    const rejected = trace.length - accepted;
+    const replayEntry = trace.find((entry) => entry.op === "replay") ?? null;
+    const replayCount = replayEntry && Number.isInteger(replayEntry.count) ? replayEntry.count : 0;
+    const replayConsecutive = replay.length > 0 && replay.every((event, index) =>
+      index === 0 || event.seq === replay[index - 1].seq + 1);
+    const passed = report.valid
+      && report.evictions.evictionCount === 1
+      && rejected === 3
+      && replayCount > 0
+      && replayConsecutive
+      && engine.time === 30000;
+
+    const verdict = $("judge-verdict");
+    if (verdict) {
+      verdict.textContent = passed
+        ? "PASS: eviction, replay and integrity proven."
+        : "CHECK: inspect the computed audit.";
+      verdict.dataset.state = passed ? "pass" : "check";
+    }
+    setJudgeText(
+      "judge-summary",
+      `${fmtMs(engine.time)} in room ${engine.roomCode}: ${accepted} accepted, ${rejected} rejected, ` +
+      `${report.evictions.evictionCount} stale eviction, ${replayCount} replayed events, ` +
+      `${report.audit.violationCount} audit violations.`
+    );
+    setJudgeText("judge-metric-events", report.eventCount);
+    setJudgeText("judge-metric-accepted", accepted);
+    setJudgeText("judge-metric-rejected", rejected);
+    setJudgeText("judge-metric-evictions", report.evictions.evictionCount);
+    setJudgeText("judge-metric-replay", replayCount);
+    setJudgeText("judge-metric-violations", report.audit.violationCount);
+
+    const timeline = $("judge-timeline");
+    if (timeline) {
+      timeline.replaceChildren();
+      appendJudgeHighlight(
+        timeline,
+        `Strict ordering reached sequence ${report.audit.lastSeq} with ${report.traffic.counts.send} sends across ${report.traffic.clients.length} lanes.`
+      );
+      const stale = engine.log.find((event) => event.type === "leave" && event.reason === "stale");
+      if (stale) {
+        appendJudgeHighlight(
+          timeline,
+          `${clientLabel(stale.clientId)} was swept at sequence ${stale.seq} after ${fmtMs(stale.silentForMs)} silent.`
+        );
+      } else {
+        appendJudgeHighlight(timeline, "No stale sweep appeared in the computed log.");
+      }
+      if (replayEntry) {
+        appendJudgeHighlight(
+          timeline,
+          `Rejoin replay returned ${replayCount} events, sequences ${replayEntry.first} to ${replayEntry.last}, consecutive order ${replayConsecutive ? "held" : "broken"}.`
+        );
+      }
+      appendJudgeHighlight(
+        timeline,
+        `Log audit computed ${report.audit.violationCount} violations over ${report.eventCount} frozen events.`
+      );
+    }
+  } catch (error) {
+    const verdict = $("judge-verdict");
+    if (verdict) {
+      verdict.textContent = "ERROR: the demo run did not complete.";
+      verdict.dataset.state = "error";
+    }
+    setJudgeText("judge-summary", error instanceof Error ? error.message : String(error));
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 /* Protocol Stress and Space-Time Lab ------------------------------ */
 
 // The lab module is optional: if protocol-lab.js is absent the section
@@ -1477,6 +1621,7 @@ function wire() {
 
   validatorInput.addEventListener("input", updateValidator);
   $("btn-sweep").addEventListener("click", runSweep);
+  $("btn-judge-demo")?.addEventListener("click", runJudgeDemo);
 
   $("btn-analytics-refresh").addEventListener("click", renderAnalytics);
   $("analytics-source").addEventListener("change", renderAnalytics);

@@ -70,6 +70,44 @@
   </header>
 
   <main id="main">
+    <section class="zone zone-judge" aria-labelledby="judge-title">
+      <div class="judge-layout">
+        <div class="judge-copy">
+          <p class="judge-kicker">Judge fast path</p>
+          <h2 id="judge-title">Thirty seconds of relay evidence</h2>
+          <p class="problem-statement">
+            Teams debugging multi device sync hurt when ordering, eviction and replay failures stay
+            invisible; RelayRoom computes a deterministic thirty second room audit that shows exactly
+            which invariant held.
+          </p>
+          <p class="judge-note">
+            The button drives the real RelayEngine through joins, replies, heartbeats, hostile writes,
+            a stale sweep, rejoin replay and a final audit. Every number in the proof card is computed
+            from that run.
+          </p>
+          <button class="btn btn-primary btn-judge" id="btn-judge-demo" type="button">Run 30s Judge Demo</button>
+        </div>
+        <article class="judge-proof" aria-live="polite" aria-atomic="true">
+          <div class="proof-head">
+            <h3>Live proof card</h3>
+            <span class="proof-verdict" id="judge-verdict">Waiting to run.</span>
+          </div>
+          <p class="proof-summary" id="judge-summary">
+            Press the button to compute the thirty second room audit.
+          </p>
+          <dl class="proof-metrics">
+            <div><dt>Events</dt><dd id="judge-metric-events">idle</dd></div>
+            <div><dt>Accepted</dt><dd id="judge-metric-accepted">idle</dd></div>
+            <div><dt>Rejected</dt><dd id="judge-metric-rejected">idle</dd></div>
+            <div><dt>Evictions</dt><dd id="judge-metric-evictions">idle</dd></div>
+            <div><dt>Replay</dt><dd id="judge-metric-replay">idle</dd></div>
+            <div><dt>Violations</dt><dd id="judge-metric-violations">idle</dd></div>
+          </dl>
+          <ol class="proof-timeline" id="judge-timeline" aria-label="Judge demo decision highlights"></ol>
+        </article>
+      </div>
+    </section>
+
     <div class="stage">
       <section class="zone zone-clients" aria-labelledby="clients-title">
         <h2 id="clients-title">Virtual Client Grid</h2>
