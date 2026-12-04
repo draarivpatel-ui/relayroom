@@ -5,6 +5,9 @@ Devices join a shared room with a six character code and exchange structured mes
 deterministic event log: strict ordering, heartbeats, stale client eviction and replay, all visible
 in a single browser tab.
 
+**Live demo:** [https://aariv.xyz/relayroom/](https://aariv.xyz/relayroom/)
+**Devpost judge brief:** [DEVPOST_SUBMISSION.md](DEVPOST_SUBMISSION.md)
+
 Built by Aariv Patel. MIT License.
 
 ## What It Does
